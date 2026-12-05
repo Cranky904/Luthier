@@ -16,6 +16,13 @@ pub struct Config {
     /// Font for the sidebar and other interface text.
     pub ui_font: String,
     pub show_sidebar: bool,
+    /// Where new projects go when no other location is picked.
+    /// Empty means the default (`~/Documents/Luthier`).
+    pub projects_dir: Option<PathBuf>,
+    /// Slide the page left when a note window is open.
+    pub notes_push_page: bool,
+    /// Show the notes of every project, not just the open one.
+    pub share_notes: bool,
     pub recent_projects: Vec<PathBuf>,
     /// Last open file per project root.
     pub last_files: BTreeMap<String, String>,
@@ -41,6 +48,9 @@ impl Default for Config {
             editor: EditorConfig::default(),
             ui_font: "Atkinson Hyperlegible".into(),
             show_sidebar: true,
+            projects_dir: None,
+            notes_push_page: true,
+            share_notes: false,
             recent_projects: Vec::new(),
             last_files: BTreeMap::new(),
         }
@@ -58,6 +68,14 @@ impl Default for EditorConfig {
             smart_typography: true,
         }
     }
+}
+
+pub fn default_projects_dir() -> PathBuf {
+    let dirs = directories::UserDirs::new();
+    dirs.as_ref()
+        .and_then(|d| d.document_dir().map(|p| p.join("Luthier")))
+        .or_else(|| dirs.as_ref().map(|d| d.home_dir().join("Luthier")))
+        .unwrap_or_else(|| PathBuf::from("Luthier"))
 }
 
 pub fn config_dir() -> PathBuf {
@@ -96,10 +114,14 @@ impl Config {
         luthier_core::fsutil::write_atomic(&path, text.as_bytes()).map_err(|e| e.to_string())
     }
 
+    pub fn projects_dir(&self) -> PathBuf {
+        self.projects_dir.clone().unwrap_or_else(default_projects_dir)
+    }
+
     pub fn remember_project(&mut self, root: &Path) {
         self.recent_projects.retain(|p| p != root);
         self.recent_projects.insert(0, root.to_path_buf());
-        self.recent_projects.truncate(10);
+        self.recent_projects.truncate(24);
     }
 
     /// Writes the built-in themes into the themes folder as starting points

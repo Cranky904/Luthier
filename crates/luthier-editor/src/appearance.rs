@@ -38,6 +38,9 @@ pub struct Appearance {
     pub page_padding: f32,
     /// Space above the first line.
     pub padding_top: f32,
+    /// Keeps this many pixels free on the right: the page centres in the
+    /// rest (narrowing if it must), e.g. to make room for floating notes.
+    pub reserve_right: f32,
     pub colors: Colors,
 }
 
@@ -51,6 +54,7 @@ impl Default for Appearance {
             column_width: 680.0,
             page_padding: 56.0,
             padding_top: 64.0,
+            reserve_right: 0.0,
             colors: Colors {
                 margin: Color::from_rgba8(0x1b, 0x18, 0x22, 0.85),
                 page: Color::from_rgb8(0x24, 0x21, 0x2c),

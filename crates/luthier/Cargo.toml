@@ -14,3 +14,7 @@ toml.workspace = true
 directories.workspace = true
 rfd.workspace = true
 png = "0.17"
+jiff.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

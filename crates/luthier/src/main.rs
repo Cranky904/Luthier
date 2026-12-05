@@ -1,9 +1,14 @@
 //! Luthier: a writing application for novels in Markdown and Purfle.
 
+mod anim;
 mod app;
 mod config;
+mod files;
+mod icons;
+mod notes;
 mod theme;
-mod view;
+mod ui;
+mod widgets;
 
 use app::App;
 use iced::{Color, Font, Size, window};
@@ -15,7 +20,7 @@ macro_rules! font {
 }
 
 fn main() -> iced::Result {
-    iced::application(App::boot, App::update, view::view)
+    iced::application(App::boot, App::update, ui::view)
         .title(App::title)
         .subscription(App::subscription)
         .theme(|app: &App| app.theme().iced())
@@ -33,6 +38,7 @@ fn main() -> iced::Result {
         .font(font!("AtkinsonHyperlegible-Bold.ttf"))
         .font(font!("AtkinsonHyperlegible-Italic.ttf"))
         .font(font!("AtkinsonHyperlegible-BoldItalic.ttf"))
+        .font(icons::FONT_BYTES)
         .default_font(Font::with_name("Atkinson Hyperlegible"))
         .window(window::Settings {
             size: Size::new(1280.0, 820.0),
@@ -47,3 +53,6 @@ fn main() -> iced::Result {
         .exit_on_close_request(false)
         .run()
 }
+
+#[cfg(test)]
+mod tests;

@@ -21,6 +21,7 @@ use std::ops::Range;
 const BLINK: Duration = Duration::from_millis(530);
 const SCROLLBAR_WIDTH: f32 = 10.0;
 const MIN_SIDE_MARGIN: f32 = 16.0;
+const MIN_READING_AREA: f32 = 460.0;
 
 /// What the editor tells the application.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,11 +113,15 @@ struct Geometry {
 
 impl Geometry {
     fn new(bounds: Rectangle, a: &Appearance) -> Self {
+        // The page centres in the area left of `reserve_right`, but that
+        // area never gets narrower than a comfortable reading column.
+        let keep = bounds.width.min(MIN_READING_AREA);
+        let area = (bounds.width - a.reserve_right.max(0.0)).max(keep);
         let text_width = a
             .column_width
-            .min(bounds.width - 2.0 * (MIN_SIDE_MARGIN + a.page_padding.min(bounds.width * 0.05)))
+            .min(area - 2.0 * (MIN_SIDE_MARGIN + a.page_padding.min(area * 0.05)))
             .max(40.0);
-        let text_x = (bounds.x + (bounds.width - text_width) / 2.0).round();
+        let text_x = (bounds.x + (area - text_width) / 2.0).round();
         let page_x = (text_x - a.page_padding).max(bounds.x);
         let page_right = (text_x + text_width + a.page_padding).min(bounds.x + bounds.width);
         let padding_top = a.padding_top.min(bounds.height * 0.15);

@@ -7,11 +7,14 @@ pub mod manifest;
 pub mod natural;
 pub mod project;
 pub mod snapshot;
+pub mod stats;
 pub mod tree;
 pub mod words;
 
 pub use manifest::Manifest;
-pub use project::Project;
+pub use manifest::Decor;
+pub use project::{NewProject, Note, Project, TrashEntry};
+pub use stats::Stats;
 pub use tree::{FileKind, Node, NodeKind};
 
 /// A path relative to the project root, always using `/` as separator.
