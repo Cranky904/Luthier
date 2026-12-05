@@ -1,23 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
-  <!-- Luthier app icon: a white quill feather with a purple outline, transparent background. -->
-  <g transform="translate(128 128) rotate(40)" stroke-linecap="round" stroke-linejoin="round">
-    <!-- quill (white line with purple outline) -->
-    <line x1="0" y1="40" x2="0" y2="104" stroke="#7A4EC6" stroke-width="17"/>
-    <line x1="0" y1="40" x2="0" y2="104" stroke="#FFFFFF" stroke-width="7"/>
-    <!-- vane -->
-    <path fill="#FFFFFF" stroke="#7A4EC6" stroke-width="8"
-          d="M0 -108
-             C10 -94 42 -62 40 -24
-             C40 -14 39 -6 37 0
-             L14 11
-             L32 11
-             C30 19 27 25 24 30
-             L9 37
-             L17 41
-             C12 50 6 57 0 61
-             C-30 52 -48 18 -46 -24
-             C-44 -62 -10 -94 0 -108 Z"/>
-    <!-- shaft -->
-    <line x1="0" y1="58" x2="0" y2="-78" stroke="#7A4EC6" stroke-width="5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+  <!-- Luthier: a page with the Purfle feather on it -->
+  <g fill="none" stroke="#8357d6" stroke-width="62" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M771 71H261A60 60 0 0 0 201 131V1069A60 60 0 0 0 261 1129H939A60 60 0 0 0 999 1069V299Z"/>
+    <path d="M771 71V299H999"/>
+    <path d="M330 965H600"/>
   </g>
+  <path fill="#8357d6" transform="translate(600 588) scale(0.95) translate(-600 -600)" d="M828 362C834 410 832 455 825 497C800 502 780 509 767 517L823 517C805 552 770 573 725 590L801 590C772 630 720 650 669 662L765 661C728 697 680 716 627 729L692 729C640 765 530 782 484 752L373 836L368 829C400 785 435 740 455 717Z"/>
 </svg>
