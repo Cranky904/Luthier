@@ -27,17 +27,17 @@ pub fn view(app: &App) -> Element<'_, Message> {
 
     match &app.project {
         None => {
-            let geo = menu::Geo::new(app.window);
-            layers.push(menu::background(pal));
+            let p = crate::anim::ease(app.anims.get("panel", app.now));
+            let geo = menu::Geo::new(app.window, if app.panel.is_some() { p } else { 0.0 });
+            // Margin, tabs, the panel, then the card on top: the panel
+            // slides out from behind the card and covers the other tabs.
+            layers.push(menu::background(app, pal));
             layers.push(menu::tabs(app, pal, &geo));
+            layers.push(menu::panel_layer(app, pal, &geo));
             layers.push(menu::base(app, pal, &geo));
             if !app.windows.is_empty() {
                 layers.push(notes::windows(app, pal));
             }
-            if app.panel_open {
-                layers.push(catcher());
-            }
-            layers.push(menu::panel_layer(app, pal, &geo));
         }
         Some(_) => {
             // The page sits at the bottom, tabs above it, and the project

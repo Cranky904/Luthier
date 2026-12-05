@@ -58,13 +58,8 @@ fn metrics(facing: Facing) -> (f32, f32, f32) {
 /// Outer size of a tab in its current state, including the tucked part.
 pub fn size(spec: &Spec<'_>) -> (f32, f32) {
     let (thick, rest, extra) = metrics(spec.facing);
-    let open = if !spec.expand {
-        0.0
-    } else if spec.active {
-        1.0
-    } else {
-        spec.hover
-    };
+    // An open tab's panel already shows its name, so it stays compact.
+    let open = if spec.expand && !spec.active { spec.hover } else { 0.0 };
     let label = label_width(spec.label, UI) + 10.0;
     let shown = 1.0 - spec.hidden.clamp(0.0, 1.0);
     match spec.facing {
@@ -87,7 +82,7 @@ pub fn ribbon<'a>(spec: Spec<'_>, ui: Font, h: Option<Handlers>) -> Element<'a, 
     let (thick, _, _) = metrics(spec.facing);
     // How lit the outline is; the label only shows on tabs that expand.
     let open = if spec.active { 1.0 } else { spec.hover };
-    let label_alpha = if spec.expand { open } else { 0.0 };
+    let label_alpha = if spec.expand && !spec.active { open } else { 0.0 };
     let bg = darker(spec.color);
     let fg = mix(spec.color, Color::WHITE, 0.12);
     let label_color = Color { a: label_alpha.clamp(0.0, 1.0), ..fg };
@@ -152,7 +147,6 @@ pub fn strip<'a>(tabs: Vec<Tab<'_>>, spacing: f32, ui: Font) -> (Element<'a, Mes
 pub fn panel_tab<'a>(app: &App, panel: Panel, facing: Facing, pal: Pal) -> Tab<'a> {
     let p = app.anims.get("panel", app.now);
     let active = app.panel == Some(panel) && app.panel_open;
-    let other_open = app.panel.is_some_and(|q| q != panel);
     Tab {
         spec: Spec {
             icon: panel.icon(),
@@ -161,7 +155,10 @@ pub fn panel_tab<'a>(app: &App, panel: Panel, facing: Facing, pal: Pal) -> Tab<'
             facing,
             hover: app.anims.get(panel.key(), app.now),
             active,
-            hidden: if other_open { crate::anim::ease(p) } else { 0.0 },
+            // On the main menu every tab tucks away behind the open panel
+            // (including its own); in a project the sheet leaves them all
+            // in plain sight.
+            hidden: if app.panel.is_some() && facing == Facing::Right { crate::anim::ease(p) } else { 0.0 },
             collapse: false,
             expand: facing == Facing::Right,
         },
