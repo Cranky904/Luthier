@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Luthier app icon: a white quill feather with a purple outline, transparent background. -->
+  <g transform="translate(128 128) rotate(40)" stroke-linecap="round" stroke-linejoin="round">
+    <!-- quill (white line with purple outline) -->
+    <line x1="0" y1="40" x2="0" y2="104" stroke="#7A4EC6" stroke-width="17"/>
+    <line x1="0" y1="40" x2="0" y2="104" stroke="#FFFFFF" stroke-width="7"/>
+    <!-- vane -->
+    <path fill="#FFFFFF" stroke="#7A4EC6" stroke-width="8"
+          d="M0 -108
+             C10 -94 42 -62 40 -24
+             C40 -14 39 -6 37 0
+             L14 11
+             L32 11
+             C30 19 27 25 24 30
+             L9 37
+             L17 41
+             C12 50 6 57 0 61
+             C-30 52 -48 18 -46 -24
+             C-44 -62 -10 -94 0 -108 Z"/>
+    <!-- shaft -->
+    <line x1="0" y1="58" x2="0" y2="-78" stroke="#7A4EC6" stroke-width="5"/>
+  </g>
+</svg>

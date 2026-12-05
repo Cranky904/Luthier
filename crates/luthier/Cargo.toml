@@ -1,0 +1,16 @@
+[package]
+name = "luthier"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+iced.workspace = true
+luthier-core.workspace = true
+luthier-editor.workspace = true
+luthier-md.workspace = true
+serde.workspace = true
+toml.workspace = true
+directories.workspace = true
+rfd.workspace = true
+png = "0.17"

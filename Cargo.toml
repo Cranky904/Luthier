@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+iced = { version = "0.14", features = ["advanced", "svg", "tokio"] }
+ropey = "1.6"
+pulldown-cmark = { version = "0.13", default-features = false }
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+unicode-segmentation = "1.12"
+thiserror = "2"
+regex = "1"
+directories = "6"
+rfd = "0.18"
+tempfile = "3"
+jiff = "1"
+luthier-core = { path = "crates/luthier-core" }
+luthier-editor = { path = "crates/luthier-editor" }
+luthier-md = { path = "crates/luthier-md" }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

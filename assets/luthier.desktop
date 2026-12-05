@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Luthier
+GenericName=Novel Editor
+Comment=Write novels in Markdown and Purfle
+Exec=luthier
+Icon=luthier
+Terminal=false
+Categories=Office;TextEditor;
+Keywords=writing;novel;markdown;purfle;
+StartupWMClass=luthier
