@@ -12,6 +12,13 @@ pub const WINDOW_MIN: Size = Size::new(260.0, 180.0);
 pub const TOP_BAR: f32 = 44.0;
 /// Width a note window opens at.
 pub const NOTE_WIDTH: f32 = 420.0;
+/// Dragging a note window with the cursor above this line tucks it away.
+pub const DOCK_ZONE: f32 = TOP_BAR + 64.0;
+/// How long a note takes to turn from its tab into a window and back
+/// (`LUTHIER_SLOW_MORPH=ms` slows it down, for screenshots mid-way).
+fn morph_ms() -> u64 {
+    std::env::var("LUTHIER_SLOW_MORPH").ok().and_then(|v| v.parse().ok()).unwrap_or(280)
+}
 
 /// The notes of `project` as ribbon entries.
 pub fn entries_of(project: &Project, local: bool) -> Vec<NoteEntry> {
@@ -80,6 +87,18 @@ impl App {
             self.raise_window(key);
             return;
         }
+        // Still shrinking back into its tab: turn it around.
+        if let Some(i) = self.leaving.iter().position(|w| &w.key == key) {
+            let mut w = self.leaving.remove(i);
+            if let Some(p) = at {
+                w.pos = Point::new(p.x - w.size.width / 2.0, p.y - 16.0);
+            }
+            self.windows.push(w);
+            self.clamp_windows();
+            self.anims.go_for(format!("win:{}", key.anim_key()), true, self.now, morph_ms());
+            self.update_page_shift();
+            return;
+        }
         let Some(entry) = self.find_note(key).cloned() else { return };
         let path = key.root.join(Project::note_rel(&key.file));
         let text = match std::fs::read_to_string(&path) {
@@ -108,8 +127,9 @@ impl App {
             pos,
             size,
         });
+        // The window grows out of its tab.
         self.anims.snap(format!("win:{}", key.anim_key()), false);
-        self.anims.go(format!("win:{}", key.anim_key()), true, self.now);
+        self.anims.go_for(format!("win:{}", key.anim_key()), true, self.now, morph_ms());
         self.clamp_windows();
         self.update_page_shift();
     }
@@ -124,8 +144,13 @@ impl App {
             return;
         }
         let was_focused = self.windows.iter().any(|w| &w.key == key && w.content.is_focused());
-        self.windows.retain(|w| &w.key != key);
-        self.anims.go(format!("win:{}", key.anim_key()), false, self.now);
+        // The window shrinks back into its tab before it is dropped.
+        if let Some(i) = self.windows.iter().position(|w| &w.key == key) {
+            let w = self.windows.remove(i);
+            w.content.set_focused(false);
+            self.leaving.push(w);
+        }
+        self.anims.go_for(format!("win:{}", key.anim_key()), false, self.now, morph_ms());
         self.update_page_shift();
         if was_focused {
             self.focus_page();
@@ -146,6 +171,12 @@ impl App {
             }
             Err(e) => w.save_error = Some(e.to_string()),
         }
+    }
+
+    /// Forgets closed windows that have finished turning back into tabs.
+    pub fn drop_left_windows(&mut self) {
+        let (anims, now) = (&self.anims, self.now);
+        self.leaving.retain(|w| anims.get(&format!("win:{}", w.key.anim_key()), now) > 0.0001);
     }
 
     pub fn raise_window(&mut self, key: &NoteKey) {
@@ -262,6 +293,7 @@ impl App {
     pub fn trash_note(&mut self, key: &NoteKey) {
         self.save_note(key);
         self.windows.retain(|w| &w.key != key);
+        self.leaving.retain(|w| &w.key != key);
         self.anims.forget(&format!("win:{}", key.anim_key()));
         self.update_page_shift();
         let rel = Project::note_rel(&key.file);

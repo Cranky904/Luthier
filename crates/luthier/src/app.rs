@@ -65,6 +65,8 @@ pub struct App {
 
     pub notes: Vec<NoteEntry>,
     pub windows: Vec<NoteWindow>,
+    /// Closed note windows still shrinking back into their tabs.
+    pub leaving: Vec<NoteWindow>,
     pub hovered_note: Option<NoteKey>,
     /// A note window being dragged over the tab row (release tucks it away).
     pub docking: Option<NoteKey>,
@@ -591,6 +593,7 @@ impl App {
             windows: Vec::new(),
             hovered_note: None,
             docking: None,
+            leaving: Vec::new(),
             dialog: None,
             menu: None,
             toast: None,
@@ -644,6 +647,10 @@ impl App {
                 "find" => Message::OpenFind { replace: false },
                 "note" => match self.notes.get(arg.parse::<usize>().unwrap_or(0)) {
                     Some(n) => Message::OpenNote(n.key.clone()),
+                    None => continue,
+                },
+                "close" => match self.windows.last() {
+                    Some(w) => Message::CloseNote(w.key.clone()),
                     None => continue,
                 },
                 "dock" => {
@@ -813,6 +820,7 @@ impl App {
                 if !self.panel_open && self.anims.get("panel", self.now) <= 0.001 {
                     self.panel = None;
                 }
+                self.drop_left_windows();
             }
             Message::Tick(now) => self.tick(now),
             Message::WindowResized(size) => {
@@ -1635,9 +1643,9 @@ impl App {
                     self.dialog = None;
                     self.focus_page();
                 } else if self.drag.take().is_some() {
-                    if let Some(key) = self.docking.take() {
-                        self.anims.snap(format!("dock:{}", key.anim_key()), false);
-                    }
+                    self.docking = None;
+                    self.anims.go("dock", false, self.now);
+                    self.anims.go("dragwin", false, self.now);
                 } else if self.panel_open {
                     self.close_panel();
                 } else if self.rename.take().is_some() {

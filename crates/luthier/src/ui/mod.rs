@@ -35,7 +35,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
             layers.push(menu::tabs(app, pal, &geo));
             layers.push(menu::panel_layer(app, pal, &geo));
             layers.push(menu::base(app, pal, &geo));
-            if !app.windows.is_empty() {
+            if !app.windows.is_empty() || !app.leaving.is_empty() {
                 layers.push(notes::windows(app, pal));
             }
         }
@@ -46,7 +46,10 @@ pub fn view(app: &App) -> Element<'_, Message> {
             layers.push(workspace::page_layer(app, pal));
             layers.push(workspace::tabs(app, pal));
             layers.push(workspace::chrome(app, pal));
-            if !app.windows.is_empty() {
+            if let Some(zone) = notes::dock_zone(app, pal) {
+                layers.push(zone);
+            }
+            if !app.windows.is_empty() || !app.leaving.is_empty() {
                 layers.push(notes::windows(app, pal));
             }
             if app.panel_open {

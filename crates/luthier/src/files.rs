@@ -65,6 +65,7 @@ impl App {
     pub fn close_project(&mut self) {
         self.save_all();
         self.windows.clear();
+        self.leaving.clear();
         self.project = None;
         self.open = None;
         self.selected = None;
@@ -77,7 +78,8 @@ impl App {
         self.anims.forget_prefix("fold:");
         self.anims.forget_prefix("note:");
         self.anims.forget_prefix("win:");
-        self.anims.forget_prefix("dock:");
+        self.anims.forget("dock");
+        self.anims.forget("dragwin");
         self.docking = None;
         self.anims.snap("shift", false);
         self.refresh_recent();
@@ -358,12 +360,16 @@ impl App {
                     w.pos = at - grab;
                 }
                 self.clamp_windows();
-                // Over the notes tab row: offer to tuck the note back in.
-                // Anywhere along the top band counts, not just over the tabs.
-                let over_tabs = self.project.is_some() && at.y < crate::notes::TOP_BAR + 64.0;
+                // Over the top band: the drop zone lights up and letting go
+                // tucks the note back into its tab. The window itself keeps
+                // its size and follows the cursor.
+                let over_tabs = self.project.is_some() && at.y < crate::notes::DOCK_ZONE;
+                if self.project.is_some() {
+                    self.anims.go_from("dragwin", false, true, self.now);
+                }
                 let was = self.docking.as_ref() == Some(&note);
                 if over_tabs != was {
-                    self.anims.go_from(format!("dock:{}", note.anim_key()), false, over_tabs, self.now);
+                    self.anims.go_from("dock", false, over_tabs, self.now);
                     self.docking = over_tabs.then_some(note);
                 }
             }
@@ -411,8 +417,9 @@ impl App {
                 Task::none()
             }
             Some(Drag::Window { note, .. }) => {
+                self.anims.go("dragwin", false, self.now);
+                self.anims.go("dock", false, self.now);
                 if self.docking.take().as_ref() == Some(&note) {
-                    self.anims.snap(format!("dock:{}", note.anim_key()), false);
                     self.close_note(&note);
                 }
                 Task::none()

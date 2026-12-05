@@ -26,6 +26,9 @@ pub struct Spec<'a> {
     /// Whether hovering widens the tab to show its name (main menu only);
     /// other tabs just light up their outline.
     pub expand: bool,
+    /// Keeps the tab's slot but draws nothing there (something else, like
+    /// a note window turning back into it, is drawn in its place).
+    pub ghost: bool,
 }
 
 #[derive(Clone)]
@@ -76,7 +79,7 @@ pub fn size(spec: &Spec<'_>) -> (f32, f32) {
 /// Without handlers it is only drawn (it ignores the mouse).
 pub fn ribbon<'a>(spec: Spec<'_>, ui: Font, h: Option<Handlers>) -> Element<'a, Message> {
     let (w, hgt) = size(&spec);
-    if w < 1.0 {
+    if w < 1.0 || spec.ghost {
         return iced::widget::Space::new().width(0).height(hgt).into();
     }
     let (thick, _, _) = metrics(spec.facing);
@@ -161,6 +164,7 @@ pub fn panel_tab<'a>(app: &App, panel: Panel, facing: Facing, pal: Pal) -> Tab<'
             hidden: if app.panel.is_some() && facing == Facing::Right { crate::anim::ease(p) } else { 0.0 },
             collapse: false,
             expand: facing == Facing::Right,
+            ghost: false,
         },
         handlers: Handlers {
             enter: Message::BookmarkHover(panel, true),

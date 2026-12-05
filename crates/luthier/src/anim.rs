@@ -35,6 +35,17 @@ impl Anims {
         }
     }
 
+    /// Like [`go`](Self::go), with its own duration (for longer moves).
+    pub fn go_for(&mut self, key: impl Into<String>, on: bool, now: Instant, millis: u64) {
+        let key = key.into();
+        let anim = self.map.remove(&key).unwrap_or_else(|| new_animation(!on));
+        let mut anim = anim.duration(Duration::from_millis(millis));
+        if anim.value() != on {
+            anim.go_mut(on, now);
+        }
+        self.map.insert(key, anim);
+    }
+
     /// Sets `key` without animating.
     pub fn snap(&mut self, key: impl Into<String>, on: bool) {
         self.map.insert(key.into(), new_animation(on));

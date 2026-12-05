@@ -95,6 +95,7 @@ On a 288,000-word file in a debug build, a keystroke costs about 1 ms, the worst
 
 `LUTHIER_SCREENSHOT=out.png` renders one frame to a PNG and exits. `LUTHIER_DEV` puts the UI in a
 state first, e.g. `LUTHIER_DEV=home,panel=stats` or `LUTHIER_DEV=note=0,newnote`.
+`LUTHIER_SLOW_MORPH=ms` slows the note tab ↔ window animation down, to catch it mid-way.
 
 ## Licence
 
