@@ -505,6 +505,8 @@ pub enum Message {
 
     /// Any mouse press (only listened to while renaming).
     PointerDown,
+    /// A context-menu item: closes the menu, then runs the action.
+    MenuPick(Box<Message>),
     CloseMenu,
     DismissToast,
     /// Dev aid: `LUTHIER_SCREENSHOT=out.png` saves one frame and exits.
@@ -1292,6 +1294,10 @@ impl App {
                 {
                     self.submit_rename();
                 }
+            }
+            Message::MenuPick(action) => {
+                self.menu = None;
+                return self.update(*action);
             }
             Message::CloseMenu => self.menu = None,
             Message::DismissToast => self.toast = None,

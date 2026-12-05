@@ -171,8 +171,11 @@ fn end_to_end() {
     let _ = app.update(Message::Restore(id));
     assert_eq!(app.notes.len(), 2);
 
-    // Home, then a second project that copies the notes.
-    let _ = app.update(Message::GoHome);
+    // Home from the project's menu: the menu closes too.
+    let _ = app.update(Message::ProjectContext);
+    let pick = app.menu.as_ref().unwrap().items.iter().find(|i| matches!(i.message, Message::GoHome)).unwrap();
+    let _ = app.update(Message::MenuPick(Box::new(pick.message.clone())));
+    assert!(app.menu.is_none());
     assert!(app.project.is_none());
     let _ = app.update(Message::NewProjectDialog);
     let _ = app.update(Message::DialogName("Iron".into()));

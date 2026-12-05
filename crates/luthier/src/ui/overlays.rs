@@ -33,7 +33,7 @@ pub fn context_menu<'a>(app: &'a App, menu: &'a ContextMenu, pal: Pal) -> Elemen
             .width(Length::Fill)
             .height(ITEM_H)
             .padding([0, 10])
-            .on_press(item.message.clone()),
+            .on_press(Message::MenuPick(Box::new(item.message.clone()))),
         );
     }
     let height = menu.items.len() as f32 * (ITEM_H + 1.0) + 12.0;
