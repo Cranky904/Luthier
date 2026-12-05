@@ -23,6 +23,9 @@ pub struct Spec<'a> {
     /// Whether a hidden tab also gives up its width (so neighbours close
     /// the gap) rather than leaving its slot.
     pub collapse: bool,
+    /// Whether hovering widens the tab to show its name (main menu only);
+    /// other tabs just light up their outline.
+    pub expand: bool,
 }
 
 #[derive(Clone)]
@@ -37,17 +40,8 @@ pub struct Handlers {
 pub struct Tab<'a> {
     pub spec: Spec<'a>,
     pub handlers: Handlers,
-    /// Hovered or open: its widened copy takes the pointer, not its slot.
-    pub live: bool,
     /// Extra space before this tab.
     pub gap_before: f32,
-}
-
-/// Which way widened tabs grow over their neighbours.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Grow {
-    Right,
-    Left,
 }
 
 /// How much of a tab stays tucked under the UI it belongs to.
@@ -64,7 +58,13 @@ fn metrics(facing: Facing) -> (f32, f32, f32) {
 /// Outer size of a tab in its current state, including the tucked part.
 pub fn size(spec: &Spec<'_>) -> (f32, f32) {
     let (thick, rest, extra) = metrics(spec.facing);
-    let open = if spec.active { 1.0 } else { spec.hover };
+    let open = if !spec.expand {
+        0.0
+    } else if spec.active {
+        1.0
+    } else {
+        spec.hover
+    };
     let label = label_width(spec.label, UI) + 10.0;
     let shown = 1.0 - spec.hidden.clamp(0.0, 1.0);
     match spec.facing {
@@ -85,10 +85,12 @@ pub fn ribbon<'a>(spec: Spec<'_>, ui: Font, h: Option<Handlers>) -> Element<'a, 
         return iced::widget::Space::new().width(0).height(hgt).into();
     }
     let (thick, _, _) = metrics(spec.facing);
+    // How lit the outline is; the label only shows on tabs that expand.
     let open = if spec.active { 1.0 } else { spec.hover };
+    let label_alpha = if spec.expand { open } else { 0.0 };
     let bg = darker(spec.color);
     let fg = mix(spec.color, Color::WHITE, 0.12);
-    let label_color = Color { a: open.clamp(0.0, 1.0), ..fg };
+    let label_color = Color { a: label_alpha.clamp(0.0, 1.0), ..fg };
     let active = spec.active;
     let facing = spec.facing;
 
@@ -131,41 +133,19 @@ pub fn ribbon<'a>(spec: Spec<'_>, ui: Font, h: Option<Handlers>) -> Element<'a, 
     area.into()
 }
 
-/// A row of tabs whose resting squares never move: a widened tab is drawn
-/// over its neighbours instead of pushing them aside. Returns the row and
-/// its width.
-pub fn strip<'a>(tabs: Vec<Tab<'_>>, spacing: f32, grow: Grow, ui: Font) -> (Element<'a, Message>, f32) {
-    let mut base = iced::widget::Row::new().spacing(spacing).align_y(Alignment::Start);
-    let mut overlays: Vec<Element<'a, Message>> = Vec::new();
-    let mut x = 0.0;
+/// A row of tabs. Returns the row and its width.
+pub fn strip<'a>(tabs: Vec<Tab<'_>>, spacing: f32, ui: Font) -> (Element<'a, Message>, f32) {
+    let mut row_ = iced::widget::Row::new().spacing(spacing).align_y(Alignment::Start);
+    let mut width = 0.0;
     for tab in tabs {
         if tab.gap_before > 0.0 {
-            base = base.push(iced::widget::Space::new().width(tab.gap_before));
-            x += tab.gap_before + spacing;
+            row_ = row_.push(iced::widget::Space::new().width(tab.gap_before));
+            width += tab.gap_before + spacing;
         }
-        let resting = Spec { hover: 0.0, active: false, ..tab.spec };
-        let slot_w = size(&resting).0;
-        let open = if tab.spec.active { 1.0 } else { tab.spec.hover };
-        let shown = tab.spec.hidden < 0.999;
-        base = base.push(ribbon(resting, ui, (!tab.live).then(|| tab.handlers.clone())));
-        if open > 0.01 && shown {
-            let full_w = size(&tab.spec).0;
-            let offset = match grow {
-                Grow::Right => x,
-                Grow::Left => (x + slot_w - full_w).max(0.0),
-            };
-            let live = tab.live;
-            overlays.push(
-                row![iced::widget::Space::new().width(offset), ribbon(tab.spec, ui, live.then_some(tab.handlers))].into(),
-            );
-        }
-        // Same arithmetic as the row: every child is followed by `spacing`.
-        x += slot_w + spacing;
+        width += size(&tab.spec).0 + spacing;
+        row_ = row_.push(ribbon(tab.spec, ui, Some(tab.handlers)));
     }
-    let width = (x - spacing).max(0.0);
-    let mut layers: Vec<Element<'a, Message>> = vec![base.into()];
-    layers.extend(overlays);
-    (iced::widget::stack(layers).into(), width)
+    (row_.into(), (width - spacing).max(0.0))
 }
 
 /// A system tab (settings, stats…).
@@ -183,6 +163,7 @@ pub fn panel_tab<'a>(app: &App, panel: Panel, facing: Facing, pal: Pal) -> Tab<'
             active,
             hidden: if other_open { crate::anim::ease(p) } else { 0.0 },
             collapse: false,
+            expand: facing == Facing::Right,
         },
         handlers: Handlers {
             enter: Message::BookmarkHover(panel, true),
@@ -190,7 +171,6 @@ pub fn panel_tab<'a>(app: &App, panel: Panel, facing: Facing, pal: Pal) -> Tab<'
             press: Message::TogglePanel(panel),
             right_press: None,
         },
-        live: active || app.hovered_bookmark == Some(panel),
         gap_before: 0.0,
     }
 }

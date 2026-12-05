@@ -1,6 +1,6 @@
 //! Note bookmarks hanging from the top right, and note windows.
 
-use super::bookmarks::{Grow, Handlers, Spec, Tab, strip};
+use super::bookmarks::{Handlers, Spec, Tab, strip};
 use super::style::{Pal, UI, bold, icon_button};
 use crate::app::{App, Message, NoteEntry};
 use crate::icons::{self, darker, mix};
@@ -24,6 +24,7 @@ fn note_spec<'a>(app: &App, note: &'a NoteEntry) -> Spec<'a> {
         active: false,
         hidden: out * (1.0 - docking),
         collapse: true,
+        expand: false,
     }
 }
 
@@ -45,7 +46,6 @@ pub fn ribbons(app: &App, pal: Pal) -> Element<'_, Message> {
                 press: Message::NotePress(key.clone()),
                 right_press: Some(Message::NoteContext(key.clone())),
             },
-            live: app.hovered_note.as_ref() == Some(&key),
             gap_before,
         });
     }
@@ -59,6 +59,7 @@ pub fn ribbons(app: &App, pal: Pal) -> Element<'_, Message> {
             active: false,
             hidden: 0.0,
             collapse: false,
+            expand: false,
         },
         handlers: Handlers {
             enter: Message::PlusHover(true),
@@ -66,10 +67,9 @@ pub fn ribbons(app: &App, pal: Pal) -> Element<'_, Message> {
             press: Message::NewNoteDialog,
             right_press: Some(Message::PlusContext),
         },
-        live: app.plus_hovered,
         gap_before: 0.0,
     });
-    let (strip, width) = strip(tabs, 6.0, Grow::Left, ui);
+    let (strip, width) = strip(tabs, 6.0, ui);
 
     let max = (app.window.width * 0.55).max(200.0);
     let strip: Element<'_, Message> = if width > max {

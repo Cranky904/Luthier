@@ -66,7 +66,6 @@ pub struct App {
     pub notes: Vec<NoteEntry>,
     pub windows: Vec<NoteWindow>,
     pub hovered_note: Option<NoteKey>,
-    pub plus_hovered: bool,
     /// A note window being dragged over the tab row (release tucks it away).
     pub docking: Option<NoteKey>,
 
@@ -592,7 +591,6 @@ impl App {
             windows: Vec::new(),
             hovered_note: None,
             docking: None,
-            plus_hovered: false,
             dialog: None,
             menu: None,
             toast: None,
@@ -1221,10 +1219,7 @@ impl App {
                 }
                 self.anims.go_from(key.anim_key(), false, on, self.now);
             }
-            Message::PlusHover(on) => {
-                self.plus_hovered = on;
-                self.anims.go_from("note:+", false, on, self.now);
-            }
+            Message::PlusHover(on) => self.anims.go_from("note:+", false, on, self.now),
             Message::PlusContext => self.plus_context(),
             Message::NotePress(key) => {
                 self.menu = None;

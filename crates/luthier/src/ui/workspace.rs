@@ -52,7 +52,7 @@ pub fn tabs(app: &App, pal: Pal) -> Element<'_, Message> {
     let mut layers: Vec<Element<'_, Message>> = vec![super::notes::ribbons(app, pal)];
     if app.config.show_sidebar {
         let tabs = Panel::PROJECT.iter().map(|p| panel_tab(app, *p, Facing::Down, pal)).collect();
-        let (row_, _) = super::bookmarks::strip(tabs, 6.0, super::bookmarks::Grow::Right, app.fonts.ui);
+        let (row_, _) = super::bookmarks::strip(tabs, 6.0, app.fonts.ui);
         // The tabs start TUCK above the sidebar's bottom edge, under it.
         layers.push(
             column![
