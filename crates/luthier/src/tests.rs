@@ -117,10 +117,17 @@ fn end_to_end() {
     let w = app.windows.iter().find(|w| w.key == town).unwrap();
     assert!((w.pos.x - (600.0 - w.size.width / 2.0)).abs() < 1.0, "window follows the pull: {:?}", w.pos);
 
-    // A plain click on an open note's bookmark closes it.
-    let _ = app.update(Message::NotePress(mira.clone()));
+    // Dragging Mira's window back onto the tab row tucks it away again.
+    let pos = app.windows.iter().find(|w| w.key == mira).unwrap().pos;
+    app.cursor.set(pos + iced::Vector::new(40.0, 12.0));
+    let _ = app.update(Message::WindowGrab(mira.clone()));
+    let _ = app.update(Message::DragMove(Point::new(900.0, 400.0)));
+    assert!(app.docking.is_none());
+    let _ = app.update(Message::DragMove(Point::new(1360.0, 50.0)));
+    assert_eq!(app.docking.as_ref(), Some(&mira));
     let _ = app.update(Message::DragEnd);
     assert!(app.windows.iter().all(|w| w.key != mira));
+    assert!(app.docking.is_none());
 
     let _ = app.update(Message::CloseNote(town.clone()));
 

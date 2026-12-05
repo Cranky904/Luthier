@@ -123,7 +123,7 @@ impl App {
         }
         let was_focused = self.windows.iter().any(|w| &w.key == key && w.content.is_focused());
         self.windows.retain(|w| &w.key != key);
-        self.anims.forget(&format!("win:{}", key.anim_key()));
+        self.anims.go(format!("win:{}", key.anim_key()), false, self.now);
         self.update_page_shift();
         if was_focused {
             self.focus_page();
@@ -255,6 +255,7 @@ impl App {
     pub fn trash_note(&mut self, key: &NoteKey) {
         self.save_note(key);
         self.windows.retain(|w| &w.key != key);
+        self.anims.forget(&format!("win:{}", key.anim_key()));
         self.update_page_shift();
         let rel = Project::note_rel(&key.file);
         let local = self.project.as_ref().is_some_and(|p| p.root() == key.root);

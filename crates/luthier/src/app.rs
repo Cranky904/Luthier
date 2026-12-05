@@ -66,6 +66,8 @@ pub struct App {
     pub notes: Vec<NoteEntry>,
     pub windows: Vec<NoteWindow>,
     pub hovered_note: Option<NoteKey>,
+    /// A note window being dragged over the tab row (release tucks it away).
+    pub docking: Option<NoteKey>,
 
     pub dialog: Option<Dialog>,
     pub menu: Option<ContextMenu>,
@@ -584,6 +586,7 @@ impl App {
             notes: Vec::new(),
             windows: Vec::new(),
             hovered_note: None,
+            docking: None,
             dialog: None,
             menu: None,
             toast: None,
@@ -639,6 +642,19 @@ impl App {
                     Some(n) => Message::OpenNote(n.key.clone()),
                     None => continue,
                 },
+                "dock" => {
+                    // Drag the frontmost note window onto the tab row.
+                    if let Some(w) = self.windows.last() {
+                        let key = w.key.clone();
+                        self.cursor.set(w.pos + iced::Vector::new(60.0, 12.0));
+                        tasks.push(self.update(Message::WindowGrab(key)));
+                        let target = Point::new(self.window.width - 120.0, 60.0);
+                        tasks.push(self.update(Message::DragMove(target)));
+                        // Freeze it there: the real mouse must not move it.
+                        self.drag = None;
+                    }
+                    continue;
+                }
                 "notehover" => match self.notes.get(arg.parse::<usize>().unwrap_or(0)) {
                     Some(n) => Message::NoteHover(n.key.clone(), true),
                     None => continue,
@@ -1603,6 +1619,9 @@ impl App {
                     self.dialog = None;
                     self.focus_page();
                 } else if self.drag.take().is_some() {
+                    if let Some(key) = self.docking.take() {
+                        self.anims.snap(format!("dock:{}", key.anim_key()), false);
+                    }
                 } else if self.panel_open {
                     self.close_panel();
                 } else if self.rename.take().is_some() {

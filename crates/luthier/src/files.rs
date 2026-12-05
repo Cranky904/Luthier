@@ -76,6 +76,9 @@ impl App {
         self.notes.clear();
         self.anims.forget_prefix("fold:");
         self.anims.forget_prefix("note:");
+        self.anims.forget_prefix("win:");
+        self.anims.forget_prefix("dock:");
+        self.docking = None;
         self.anims.snap("shift", false);
         self.refresh_recent();
     }
@@ -355,6 +358,15 @@ impl App {
                     w.pos = at - grab;
                 }
                 self.clamp_windows();
+                // Over the notes tab row: offer to tuck the note back in.
+                let over_tabs = self.project.is_some()
+                    && at.y < crate::notes::TOP_BAR + 56.0
+                    && at.x > self.window.width - 18.0 - crate::ui::notes::strip_width(self) - 40.0;
+                let was = self.docking.as_ref() == Some(&note);
+                if over_tabs != was {
+                    self.anims.go_from(format!("dock:{}", note.anim_key()), false, over_tabs, self.now);
+                    self.docking = over_tabs.then_some(note);
+                }
             }
             Some(Drag::Resize { note, origin, start }) => {
                 let (note, origin, start) = (note.clone(), *origin, *start);
@@ -397,6 +409,13 @@ impl App {
             Some(Drag::Row { path, active: false, .. }) => self.click_row(path),
             Some(Drag::Row { path, active: true, target: Some(target), .. }) => {
                 self.drop_row(&path, target);
+                Task::none()
+            }
+            Some(Drag::Window { note, .. }) => {
+                if self.docking.take().as_ref() == Some(&note) {
+                    self.anims.snap(format!("dock:{}", note.anim_key()), false);
+                    self.close_note(&note);
+                }
                 Task::none()
             }
             Some(Drag::Pull { note, .. }) => {

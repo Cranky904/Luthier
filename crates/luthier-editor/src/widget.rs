@@ -474,8 +474,10 @@ impl<Message, Theme> Widget<Message, Theme, iced::Renderer> for Editor<'_, Messa
         // Scrollbar thumb.
         let (position, total) = guard.scroll_metrics();
         let view = geo.text_height;
-        if total > view {
-            let track = geo.bounds.height - 8.0;
+        let track = geo.bounds.height - 8.0;
+        // No scrollbar in an editor too small to hold one (e.g. a note
+        // window collapsing to its title bar).
+        if total > view && track >= 32.0 {
             let thumb = (view / (total + view * 0.5) * track).clamp(32.0, track);
             let y = geo.bounds.y + 4.0 + (position / total).clamp(0.0, 1.0) * (track - thumb);
             renderer.fill_quad(

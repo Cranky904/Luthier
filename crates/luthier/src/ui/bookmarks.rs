@@ -20,6 +20,9 @@ pub struct Spec<'a> {
     pub active: bool,
     /// 0 visible … 1 fully tucked away.
     pub hidden: f32,
+    /// Whether a hidden tab also gives up its width (so neighbours close
+    /// the gap) rather than leaving its slot.
+    pub collapse: bool,
 }
 
 pub struct Handlers {
@@ -47,7 +50,10 @@ pub fn size(spec: &Spec<'_>) -> (f32, f32) {
     let shown = 1.0 - spec.hidden.clamp(0.0, 1.0);
     match spec.facing {
         Facing::Right => (TUCK + (rest + label * open) * shown, thick),
-        Facing::Down => (thick + label * open, TUCK + (rest + extra * open) * shown),
+        Facing::Down => {
+            let width = thick + label * open;
+            (if spec.collapse { width * shown } else { width }, TUCK + (rest + extra * open) * shown)
+        }
     }
 }
 
@@ -55,6 +61,9 @@ pub fn size(spec: &Spec<'_>) -> (f32, f32) {
 /// show its name on hover and stays out while its panel/window is open.
 pub fn ribbon<'a>(spec: Spec<'_>, ui: Font, h: Handlers) -> Element<'a, Message> {
     let (w, hgt) = size(&spec);
+    if w < 1.0 {
+        return iced::widget::Space::new().width(0).height(hgt).into();
+    }
     let (thick, _, _) = metrics(spec.facing);
     let open = if spec.active { 1.0 } else { spec.hover };
     let bg = darker(spec.color);
@@ -114,6 +123,7 @@ pub fn panel_ribbon<'a>(app: &App, panel: Panel, facing: Facing, pal: Pal) -> El
         hover: app.anims.get(panel.key(), app.now),
         active,
         hidden: if other_open { crate::anim::ease(p) } else { 0.0 },
+        collapse: false,
     };
     ribbon(
         spec,

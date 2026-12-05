@@ -11,15 +11,26 @@ use iced::widget::{Row, Space, column, container, mouse_area, opaque, pin, row, 
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, mouse};
 
 fn note_spec<'a>(app: &App, note: &'a NoteEntry) -> Spec<'a> {
+    // A note whose window is open has popped out of its tab: the tab tucks
+    // away, unless that window is being dragged back over the tab row.
+    let out = crate::anim::ease(app.anims.get(&format!("win:{}", note.key.anim_key()), app.now));
+    let docking = crate::anim::ease(app.anims.get(&format!("dock:{}", note.key.anim_key()), app.now));
     Spec {
         icon: &note.icon,
         label: &note.title,
         color: note.color,
         facing: Facing::Down,
-        hover: app.anims.get(&note.key.anim_key(), app.now),
-        active: app.windows.iter().any(|w| w.key == note.key),
-        hidden: 0.0,
+        hover: app.anims.get(&note.key.anim_key(), app.now).max(docking),
+        active: false,
+        hidden: out * (1.0 - docking),
+        collapse: true,
     }
+}
+
+/// Width of the notes tab row (used to know where a window can dock).
+pub fn strip_width(app: &App) -> f32 {
+    let tabs: f32 = app.notes.iter().map(|n| size(&note_spec(app, n)).0 + 6.0).sum();
+    tabs + 42.0
 }
 
 /// The row of note bookmarks (plus the "new note" one) at the top right.
@@ -57,6 +68,7 @@ pub fn ribbons(app: &App, pal: Pal) -> Element<'_, Message> {
         hover: app.anims.get("note:+", app.now),
         active: false,
         hidden: 0.0,
+        collapse: false,
     };
     width += size(&plus).0;
     strip = strip.push(ribbon(
@@ -97,7 +109,12 @@ pub fn windows(app: &App, pal: Pal) -> Element<'_, Message> {
             container(
                 row![
                     icons::icon(&w.icon, 15.0).color(fg),
-                    text(w.title.clone()).size(UI).font(bold(ui)).color(pal.heading).width(Length::Fill).wrapping(text::Wrapping::None),
+                    text(if app.docking.as_ref() == Some(&key) { "Let go to tuck it away".to_owned() } else { w.title.clone() })
+                        .size(UI)
+                        .font(bold(ui))
+                        .color(pal.heading)
+                        .width(Length::Fill)
+                        .wrapping(text::Wrapping::None),
                     if w.is_dirty() {
                         Element::from(text("•").size(UI).color(pal.muted))
                     } else {
@@ -139,19 +156,32 @@ pub fn windows(app: &App, pal: Pal) -> Element<'_, Message> {
         ];
 
         let accent = w.color;
+        let docking = app.docking.as_ref() == Some(&key);
+        // While being dragged onto the tab row the window compacts to its
+        // title bar just below the tabs, so the slot it returns to shows.
+        let d = crate::anim::ease(app.anims.get(&format!("dock:{}", key.anim_key()), app.now));
+        let lerp = |a: f32, b: f32| a + (b - a) * d;
+        let width = lerp(w.size.width, w.size.width.min(260.0));
+        let height = lerp(w.size.height, 40.0);
+        let docked_y = w.pos.y.max(TOP_BAR + 58.0);
+        let docked_x = w.pos.x + (w.size.width - width);
         let window = container(column![title_bar, body])
-            .width(w.size.width)
-            .height(w.size.height)
+            .width(width)
+            .height(height)
             .clip(true)
             .style(move |_| container::Style {
                 background: Some(Background::Color(pal.page)),
-                border: Border { color: mix(pal.border, accent, 0.35), width: 1.0, radius: 12.0.into() },
+                border: Border {
+                    color: if docking { accent } else { mix(pal.border, accent, 0.35) },
+                    width: if docking { 2.0 } else { 1.0 },
+                    radius: 12.0.into(),
+                },
                 shadow: pal.shadow(),
                 text_color: Some(pal.text),
                 ..container::Style::default()
             });
 
-        let pos = iced::Point::new(w.pos.x, w.pos.y + (1.0 - appear) * 14.0);
+        let pos = iced::Point::new(lerp(w.pos.x, docked_x), lerp(w.pos.y, docked_y) + (1.0 - appear) * 14.0);
         layers.push(pin(opaque(window)).position(pos).width(Length::Fill).height(Length::Fill).into());
     }
     stack(layers).width(Length::Fill).height(Length::Fill).into()

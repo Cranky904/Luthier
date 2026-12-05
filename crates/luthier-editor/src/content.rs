@@ -741,7 +741,7 @@ impl Inner {
         let screen_y = self
             .line_y(line, view * 2.0)
             .map_or(view / 3.0, |y| y + caret.top + caret.height / 2.0)
-            .clamp(0.0, view);
+            .clamp(0.0, view.max(0.0));
         self.scroll_by(dir as f32 * (view - self.appearance.line_px() * 2.0).max(view / 2.0));
         self.hit(x, screen_y)
     }
