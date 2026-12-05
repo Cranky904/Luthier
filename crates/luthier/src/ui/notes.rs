@@ -1,13 +1,13 @@
 //! Note bookmarks hanging from the top right, and note windows.
 
-use super::bookmarks::{Handlers, Spec, ribbon, size};
+use super::bookmarks::{Grow, Handlers, Spec, Tab, strip};
 use super::style::{Pal, UI, bold, icon_button};
 use crate::app::{App, Message, NoteEntry};
 use crate::icons::{self, darker, mix};
 use crate::notes::TOP_BAR;
 use crate::widgets::Facing;
 use iced::widget::scrollable::{Direction, Scrollbar};
-use iced::widget::{Row, Space, column, container, mouse_area, opaque, pin, row, scrollable, stack, text};
+use iced::widget::{Space, column, container, mouse_area, opaque, pin, row, scrollable, stack, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, mouse};
 
 fn note_spec<'a>(app: &App, note: &'a NoteEntry) -> Spec<'a> {
@@ -27,65 +27,55 @@ fn note_spec<'a>(app: &App, note: &'a NoteEntry) -> Spec<'a> {
     }
 }
 
-/// Width of the notes tab row (used to know where a window can dock).
-pub fn strip_width(app: &App) -> f32 {
-    let tabs: f32 = app.notes.iter().map(|n| size(&note_spec(app, n)).0 + 6.0).sum();
-    tabs + 42.0
-}
-
-/// The row of note bookmarks (plus the "new note" one) at the top right.
+/// The row of note tabs (plus the "new note" one) at the top right.
 pub fn ribbons(app: &App, pal: Pal) -> Element<'_, Message> {
     let ui = app.fonts.ui;
-    let mut strip = Row::new().spacing(6).align_y(Alignment::Start);
-    let mut width = 0.0;
+    let mut tabs = Vec::new();
     let mut previous_local = true;
     for note in &app.notes {
-        if previous_local && !note.local {
-            // A little gap between this project's notes and shared ones.
-            strip = strip.push(Space::new().width(10));
-            width += 15.0;
-        }
+        // A little gap between this project's notes and shared ones.
+        let gap_before = if previous_local && !note.local { 10.0 } else { 0.0 };
         previous_local = note.local;
-        let spec = note_spec(app, note);
-        width += size(&spec).0 + 6.0;
         let key = note.key.clone();
-        let hover_key = note.key.clone();
-        strip = strip.push(ribbon(
-            spec,
-            ui,
-            Handlers {
-                hover: Box::new(move |on| Message::NoteHover(hover_key.clone(), on)),
+        tabs.push(Tab {
+            spec: note_spec(app, note),
+            handlers: Handlers {
+                enter: Message::NoteHover(key.clone(), true),
+                exit: Message::NoteHover(key.clone(), false),
                 press: Message::NotePress(key.clone()),
-                right_press: Some(Message::NoteContext(key)),
+                right_press: Some(Message::NoteContext(key.clone())),
             },
-        ));
+            live: app.hovered_note.as_ref() == Some(&key),
+            gap_before,
+        });
     }
-    let plus = Spec {
-        icon: "plus",
-        label: "New note",
-        color: pal.muted,
-        facing: Facing::Down,
-        hover: app.anims.get("note:+", app.now),
-        active: false,
-        hidden: 0.0,
-        collapse: false,
-    };
-    width += size(&plus).0;
-    strip = strip.push(ribbon(
-        plus,
-        ui,
-        Handlers {
-            hover: Box::new(Message::PlusHover),
+    tabs.push(Tab {
+        spec: Spec {
+            icon: "plus",
+            label: "New note",
+            color: pal.muted,
+            facing: Facing::Down,
+            hover: app.anims.get("note:+", app.now),
+            active: false,
+            hidden: 0.0,
+            collapse: false,
+        },
+        handlers: Handlers {
+            enter: Message::PlusHover(true),
+            exit: Message::PlusHover(false),
             press: Message::NewNoteDialog,
             right_press: Some(Message::PlusContext),
         },
-    ));
+        live: app.plus_hovered,
+        gap_before: 0.0,
+    });
+    let (strip, width) = strip(tabs, 6.0, Grow::Left, ui);
 
     let max = (app.window.width * 0.55).max(200.0);
     let strip: Element<'_, Message> = if width > max {
         scrollable(strip).direction(Direction::Horizontal(Scrollbar::hidden())).width(max).into()
     } else {
-        strip.into()
+        strip
     };
     container(strip)
         .width(Length::Fill)

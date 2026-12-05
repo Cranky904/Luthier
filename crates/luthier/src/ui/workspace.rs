@@ -1,7 +1,7 @@
 //! Inside a project: the project bar, the sidebar tree, the page, the find
 //! card and the word count, plus the sidebar's bookmarks.
 
-use super::bookmarks::{TUCK, panel_frame, panel_ribbon};
+use super::bookmarks::{TUCK, panel_frame, panel_tab};
 use super::panels;
 use super::style::{Pal, UI, badge, bold, card, file_icon, flat, fmt_num, icon_button, input_style, tip};
 use crate::app::{App, Drag, DropTarget, FIND_INPUT, Message, Panel, RENAME_INPUT, REPLACE_INPUT, Shortcut};
@@ -51,10 +51,8 @@ pub fn chrome(app: &App, pal: Pal) -> Element<'_, Message> {
 pub fn tabs(app: &App, pal: Pal) -> Element<'_, Message> {
     let mut layers: Vec<Element<'_, Message>> = vec![super::notes::ribbons(app, pal)];
     if app.config.show_sidebar {
-        let mut row_ = Row::new().spacing(6).align_y(Alignment::Start);
-        for panel in Panel::PROJECT {
-            row_ = row_.push(panel_ribbon(app, panel, Facing::Down, pal));
-        }
+        let tabs = Panel::PROJECT.iter().map(|p| panel_tab(app, *p, Facing::Down, pal)).collect();
+        let (row_, _) = super::bookmarks::strip(tabs, 6.0, super::bookmarks::Grow::Right, app.fonts.ui);
         // The tabs start TUCK above the sidebar's bottom edge, under it.
         layers.push(
             column![

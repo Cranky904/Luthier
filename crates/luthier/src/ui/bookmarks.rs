@@ -25,10 +25,29 @@ pub struct Spec<'a> {
     pub collapse: bool,
 }
 
+#[derive(Clone)]
 pub struct Handlers {
-    pub hover: Box<dyn Fn(bool) -> Message>,
+    pub enter: Message,
+    pub exit: Message,
     pub press: Message,
     pub right_press: Option<Message>,
+}
+
+/// One tab in a row of tabs (see [`strip`]).
+pub struct Tab<'a> {
+    pub spec: Spec<'a>,
+    pub handlers: Handlers,
+    /// Hovered or open: its widened copy takes the pointer, not its slot.
+    pub live: bool,
+    /// Extra space before this tab.
+    pub gap_before: f32,
+}
+
+/// Which way widened tabs grow over their neighbours.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Grow {
+    Right,
+    Left,
 }
 
 /// How much of a tab stays tucked under the UI it belongs to.
@@ -59,7 +78,8 @@ pub fn size(spec: &Spec<'_>) -> (f32, f32) {
 
 /// A tab sticking out from behind an edge of the interface. It widens to
 /// show its name on hover and stays out while its panel/window is open.
-pub fn ribbon<'a>(spec: Spec<'_>, ui: Font, h: Handlers) -> Element<'a, Message> {
+/// Without handlers it is only drawn (it ignores the mouse).
+pub fn ribbon<'a>(spec: Spec<'_>, ui: Font, h: Option<Handlers>) -> Element<'a, Message> {
     let (w, hgt) = size(&spec);
     if w < 1.0 {
         return iced::widget::Space::new().width(0).height(hgt).into();
@@ -99,9 +119,10 @@ pub fn ribbon<'a>(spec: Spec<'_>, ui: Font, h: Handlers) -> Element<'a, Message>
         ..container::Style::default()
     });
 
+    let Some(h) = h else { return body.into() };
     let mut area = mouse_area(body)
-        .on_enter((h.hover)(true))
-        .on_exit((h.hover)(false))
+        .on_enter(h.enter)
+        .on_exit(h.exit)
         .on_press(h.press)
         .interaction(mouse::Interaction::Pointer);
     if let Some(m) = h.right_press {
@@ -110,30 +131,75 @@ pub fn ribbon<'a>(spec: Spec<'_>, ui: Font, h: Handlers) -> Element<'a, Message>
     area.into()
 }
 
-/// A system bookmark (settings, stats…).
-pub fn panel_ribbon<'a>(app: &App, panel: Panel, facing: Facing, pal: Pal) -> Element<'a, Message> {
+/// A row of tabs whose resting squares never move: a widened tab is drawn
+/// over its neighbours instead of pushing them aside. Returns the row and
+/// its width.
+pub fn strip<'a>(tabs: Vec<Tab<'_>>, spacing: f32, grow: Grow, ui: Font) -> (Element<'a, Message>, f32) {
+    let mut base = iced::widget::Row::new().spacing(spacing).align_y(Alignment::Start);
+    let mut overlays: Vec<Element<'a, Message>> = Vec::new();
+    let mut x = 0.0;
+    for tab in tabs {
+        if tab.gap_before > 0.0 {
+            base = base.push(iced::widget::Space::new().width(tab.gap_before));
+            x += tab.gap_before + spacing;
+        }
+        let resting = Spec { hover: 0.0, active: false, ..tab.spec };
+        let slot_w = size(&resting).0;
+        let open = if tab.spec.active { 1.0 } else { tab.spec.hover };
+        let shown = tab.spec.hidden < 0.999;
+        base = base.push(ribbon(resting, ui, (!tab.live).then(|| tab.handlers.clone())));
+        if open > 0.01 && shown {
+            let full_w = size(&tab.spec).0;
+            let offset = match grow {
+                Grow::Right => x,
+                Grow::Left => (x + slot_w - full_w).max(0.0),
+            };
+            let live = tab.live;
+            overlays.push(
+                row![iced::widget::Space::new().width(offset), ribbon(tab.spec, ui, live.then_some(tab.handlers))].into(),
+            );
+        }
+        // Same arithmetic as the row: every child is followed by `spacing`.
+        x += slot_w + spacing;
+    }
+    let width = (x - spacing).max(0.0);
+    let mut layers: Vec<Element<'a, Message>> = vec![base.into()];
+    layers.extend(overlays);
+    (iced::widget::stack(layers).into(), width)
+}
+
+/// A system tab (settings, stats…).
+pub fn panel_tab<'a>(app: &App, panel: Panel, facing: Facing, pal: Pal) -> Tab<'a> {
     let p = app.anims.get("panel", app.now);
     let active = app.panel == Some(panel) && app.panel_open;
     let other_open = app.panel.is_some_and(|q| q != panel);
-    let spec = Spec {
-        icon: panel.icon(),
-        label: panel.label(),
-        color: pal.accent,
-        facing,
-        hover: app.anims.get(panel.key(), app.now),
-        active,
-        hidden: if other_open { crate::anim::ease(p) } else { 0.0 },
-        collapse: false,
-    };
-    ribbon(
-        spec,
-        app.fonts.ui,
-        Handlers {
-            hover: Box::new(move |on| Message::BookmarkHover(panel, on)),
+    Tab {
+        spec: Spec {
+            icon: panel.icon(),
+            label: panel.label(),
+            color: pal.accent,
+            facing,
+            hover: app.anims.get(panel.key(), app.now),
+            active,
+            hidden: if other_open { crate::anim::ease(p) } else { 0.0 },
+            collapse: false,
+        },
+        handlers: Handlers {
+            enter: Message::BookmarkHover(panel, true),
+            exit: Message::BookmarkHover(panel, false),
             press: Message::TogglePanel(panel),
             right_press: None,
         },
-    )
+        live: active || app.hovered_bookmark == Some(panel),
+        gap_before: 0.0,
+    }
+}
+
+/// A system tab on its own (the main menu's column, where widening pushes
+/// nothing aside).
+pub fn panel_ribbon<'a>(app: &App, panel: Panel, facing: Facing, pal: Pal) -> Element<'a, Message> {
+    let tab = panel_tab(app, panel, facing, pal);
+    ribbon(tab.spec, app.fonts.ui, Some(tab.handlers))
 }
 
 /// The frame around a panel's content: a card with a header.

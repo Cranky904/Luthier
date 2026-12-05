@@ -17,11 +17,15 @@ pub fn context_menu<'a>(app: &'a App, menu: &'a ContextMenu, pal: Pal) -> Elemen
         let color = if item.danger { pal.danger } else { pal.text };
         items = items.push(
             flat(
-                row![
-                    icons::icon(item.icon, 15.0).color(if item.danger { pal.danger } else { pal.muted }),
-                    text(item.label.clone()).size(UI).font(ui).color(color),
-                ]
-                .spacing(10)
+                container(
+                    row![
+                        icons::icon(item.icon, 15.0).color(if item.danger { pal.danger } else { pal.muted }),
+                        text(item.label.clone()).size(UI).font(ui).color(color),
+                    ]
+                    .spacing(10)
+                    .align_y(Alignment::Center),
+                )
+                .height(Length::Fill)
                 .align_y(Alignment::Center),
                 pal,
                 false,

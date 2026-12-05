@@ -60,6 +60,22 @@ fn end_to_end() {
     assert_eq!(names(&app, ""), ["Chapter 1.md", "Arc 1", "Two.md"]);
     assert_eq!(app.open.as_ref().unwrap().rel, "Two.md");
 
+    // Clicking away from a rename keeps what was typed; clicking inside it
+    // (the row is hovered) does not.
+    let _ = app.update(Message::StartRename("Two.md".into()));
+    let _ = app.update(Message::RenameInput("Second".into()));
+    let _ = app.update(Message::RowHover("Two.md".into(), true));
+    let _ = app.update(Message::PointerDown);
+    assert!(app.rename.is_some());
+    let _ = app.update(Message::RowHover("Two.md".into(), false));
+    let _ = app.update(Message::PointerDown);
+    assert!(app.rename.is_none());
+    assert_eq!(names(&app, ""), ["Chapter 1.md", "Arc 1", "Second.md"]);
+    let _ = app.update(Message::StartRename("Second.md".into()));
+    let _ = app.update(Message::RenameInput("Two".into()));
+    let _ = app.update(Message::Editor(luthier_editor::EditorEvent::Focused));
+    assert_eq!(names(&app, ""), ["Chapter 1.md", "Arc 1", "Two.md"]);
+
     // A short click on a row opens it (no drag).
     app.cursor.set(Point::new(10.0, 10.0));
     let _ = app.update(Message::RowPress("Chapter 1.md".into()));
@@ -107,6 +123,13 @@ fn end_to_end() {
     let _ = app.update(Message::CloseNote(town.clone()));
     assert_eq!(app.windows.len(), 1);
 
+    // The page keeps the same room on the right whatever the note's size.
+    let reserve = app.appearance().reserve_right;
+    if let Some(w) = app.windows.first_mut() {
+        w.size.width = 300.0;
+    }
+    assert_eq!(app.appearance().reserve_right, reserve);
+
     // Pulling the "Town" bookmark down opens it and keeps dragging it.
     app.cursor.set(Point::new(1200.0, 60.0));
     let _ = app.update(Message::NotePress(town.clone()));
@@ -123,7 +146,8 @@ fn end_to_end() {
     let _ = app.update(Message::WindowGrab(mira.clone()));
     let _ = app.update(Message::DragMove(Point::new(900.0, 400.0)));
     assert!(app.docking.is_none());
-    let _ = app.update(Message::DragMove(Point::new(1360.0, 50.0)));
+    // Anywhere along the top band counts, even far from the tabs.
+    let _ = app.update(Message::DragMove(Point::new(300.0, 70.0)));
     assert_eq!(app.docking.as_ref(), Some(&mira));
     let _ = app.update(Message::DragEnd);
     assert!(app.windows.iter().all(|w| w.key != mira));

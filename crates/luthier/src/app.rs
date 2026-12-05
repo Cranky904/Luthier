@@ -66,6 +66,7 @@ pub struct App {
     pub notes: Vec<NoteEntry>,
     pub windows: Vec<NoteWindow>,
     pub hovered_note: Option<NoteKey>,
+    pub plus_hovered: bool,
     /// A note window being dragged over the tab row (release tucks it away).
     pub docking: Option<NoteKey>,
 
@@ -502,6 +503,8 @@ pub enum Message {
     PlusHover(bool),
     PlusContext,
 
+    /// Any mouse press (only listened to while renaming).
+    PointerDown,
     CloseMenu,
     DismissToast,
     /// Dev aid: `LUTHIER_SCREENSHOT=out.png` saves one frame and exits.
@@ -587,6 +590,7 @@ impl App {
             windows: Vec::new(),
             hovered_note: None,
             docking: None,
+            plus_hovered: false,
             dialog: None,
             menu: None,
             toast: None,
@@ -1120,7 +1124,7 @@ impl App {
                 }
             }
             Message::Editor(EditorEvent::Focused) => {
-                self.rename = None;
+                self.submit_rename();
                 self.menu = None;
                 for w in &self.windows {
                     w.content.set_focused(false);
@@ -1215,7 +1219,10 @@ impl App {
                 }
                 self.anims.go_from(key.anim_key(), false, on, self.now);
             }
-            Message::PlusHover(on) => self.anims.go_from("note:+", false, on, self.now),
+            Message::PlusHover(on) => {
+                self.plus_hovered = on;
+                self.anims.go_from("note:+", false, on, self.now);
+            }
             Message::PlusContext => self.plus_context(),
             Message::NotePress(key) => {
                 self.menu = None;
@@ -1278,6 +1285,14 @@ impl App {
                 self.trash_note(&key);
             }
 
+            Message::PointerDown => {
+                // Clicking anywhere but the row being renamed keeps the name.
+                if let Some(r) = &self.rename
+                    && self.hovered_row.as_ref() != Some(&r.path)
+                {
+                    self.submit_rename();
+                }
+            }
             Message::CloseMenu => self.menu = None,
             Message::DismissToast => self.toast = None,
 
@@ -1661,6 +1676,12 @@ impl App {
         }
         if self.drag.is_some() {
             subs.push(event::listen_with(map_drag));
+        }
+        if self.rename.is_some() {
+            subs.push(event::listen_with(|event, _, _| match event {
+                Event::Mouse(mouse::Event::ButtonPressed(_)) => Some(Message::PointerDown),
+                _ => None,
+            }));
         }
         Subscription::batch(subs)
     }

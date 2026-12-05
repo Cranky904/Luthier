@@ -10,6 +10,8 @@ use luthier_editor::{Content, EditorEvent};
 
 pub const WINDOW_MIN: Size = Size::new(260.0, 180.0);
 pub const TOP_BAR: f32 = 44.0;
+/// Width a note window opens at.
+pub const NOTE_WIDTH: f32 = 420.0;
 
 /// The notes of `project` as ribbon entries.
 pub fn entries_of(project: &Project, local: bool) -> Vec<NoteEntry> {
@@ -87,7 +89,7 @@ impl App {
                 return;
             }
         };
-        let size = Size::new(420.0_f32.min(self.window.width - 32.0), 520.0_f32.min(self.window.height - 140.0));
+        let size = Size::new(NOTE_WIDTH.min(self.window.width - 32.0), 520.0_f32.min(self.window.height - 140.0));
         let cascade = (self.windows.len() % 6) as f32 * 26.0;
         let pos = match at {
             Some(p) => Point::new(p.x - size.width / 2.0, p.y - 16.0),
@@ -164,7 +166,12 @@ impl App {
             }
             EditorEvent::Focused => {
                 self.menu = None;
-                self.rename = None;
+                if self.rename.is_some() {
+                    self.submit_rename();
+                    if let Some(w) = self.windows.iter().find(|w| &w.key == key) {
+                        w.content.set_focused(true);
+                    }
+                }
                 if let Some(f) = &self.open {
                     f.content.set_focused(false);
                 }
@@ -187,10 +194,10 @@ impl App {
         }
     }
 
-    /// Room kept free on the right of the page while notes are open.
+    /// Room kept free on the right of the page while notes are open. Fixed,
+    /// so moving or resizing a note never makes the page move.
     pub fn page_shift_amount(&self) -> f32 {
-        let widest = self.windows.iter().map(|w| w.size.width).fold(0.0, f32::max);
-        widest + 36.0
+        NOTE_WIDTH + 36.0
     }
 
     pub fn update_page_shift(&mut self) {

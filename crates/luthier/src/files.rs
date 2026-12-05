@@ -359,9 +359,8 @@ impl App {
                 }
                 self.clamp_windows();
                 // Over the notes tab row: offer to tuck the note back in.
-                let over_tabs = self.project.is_some()
-                    && at.y < crate::notes::TOP_BAR + 56.0
-                    && at.x > self.window.width - 18.0 - crate::ui::notes::strip_width(self) - 40.0;
+                // Anywhere along the top band counts, not just over the tabs.
+                let over_tabs = self.project.is_some() && at.y < crate::notes::TOP_BAR + 64.0;
                 let was = self.docking.as_ref() == Some(&note);
                 if over_tabs != was {
                     self.anims.go_from(format!("dock:{}", note.anim_key()), false, over_tabs, self.now);
